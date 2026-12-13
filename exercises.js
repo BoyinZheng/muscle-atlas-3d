@@ -1,5 +1,5 @@
 /**
- * 21 块健身核心肌群配置：
+ * 20 块健身核心肌群配置：
  * - id: 唯一标识
  * - name: 中文显示名称（3D 标签与弹窗标题）
  * - region: 所属部位分组
@@ -113,14 +113,14 @@ export const MUSCLE_GROUPS = [
     ],
   },
 
-  // ==================== 背（5） ====================
+  // ==================== 背（4） ====================
   {
     id: 'traps_upper',
     name: '斜方肌上束',
     region: '背',
     labelSide: 'right',
     facing: [-0.15, 0.35, -0.92],
-    labelOffset: [0.015, -0.045, -0.01],
+    labelOffset: [0.036, -0.025, -0.01],
     meshes: [
       'descending part of left trapezius',
       'descending part of right trapezius',
@@ -138,10 +138,12 @@ export const MUSCLE_GROUPS = [
     region: '背',
     labelSide: 'center',
     facing: [0, 0.05, -1],
-    labelOffset: [0, 0.01, -0.02],
+    labelOffset: [0, 0.02, -0.02],
     meshes: [
       'transverse part of left trapezius',
       'transverse part of right trapezius',
+      'ascending part of left trapezius',
+      'ascending part of right trapezius',
       'left rhomboid major',
       'right rhomboid major',
       'left rhomboid minor',
@@ -152,34 +154,17 @@ export const MUSCLE_GROUPS = [
     ],
     secondary: [
       { name: '宽肘坐姿拉', url: `${MW}cable-seated-bar-face-pull` },
-      { name: '反向划船', url: `${MW}inverted-row` },
-    ],
-  },
-  {
-    id: 'traps_lower',
-    name: '斜方肌下束',
-    region: '背',
-    labelSide: 'right',
-    facing: [-0.1, 0, -0.99],
-    labelOffset: [0.035, -0.01, -0.02],
-    meshes: [
-      'ascending part of left trapezius',
-      'ascending part of right trapezius',
-    ],
-    primary: [
       { name: 'Y 字举', url: `${MW}cable-y-raise` },
-    ],
-    secondary: [
       { name: '绳索面拉', url: `${MW}cable-rope-kneeling-face-pull` },
     ],
   },
   {
     id: 'lats',
-    name: '背阔肌',
+    name: '背阔 · 大圆肌',
     region: '背',
     labelSide: 'left',
     facing: [0.35, 0, -0.93],
-    labelOffset: [0.015, 0, -0.015],
+    labelOffset: [0.015, 0.02, -0.015],
     meshes: [
       'left latissimus dorsi',
       'right latissimus dorsi',
@@ -201,19 +186,14 @@ export const MUSCLE_GROUPS = [
     region: '背',
     labelSide: 'center',
     facing: [0, 0, -1],
-    labelOffset: [0, -0.11, -0.02],
+    labelOffset: [0, 0.01, -0.02],
     meshes: [
       'left iliocostalis lumborum',
       'right iliocostalis lumborum',
       'left longissimus thoracis',
       'right longissimus thoracis',
-      'left iliocostalis thoracis',
-      'right iliocostalis thoracis',
       'left multifidus lumborum',
       'right multifidus lumborum',
-      'left spinalis thoracis',
-      'right spinalis thoracis',
-      'spinalis',
     ],
     primary: [
       { name: '硬拉', url: `${MW}barbell-deadlift` },
@@ -352,7 +332,7 @@ export const MUSCLE_GROUPS = [
     region: '核心',
     labelSide: 'left',
     facing: [0.72, 0, 0.69],
-    labelOffset: [0.032, -0.01, 0.015],
+    labelOffset: [0.024, -0.01, 0.015],
     meshes: [
       'left external oblique',
       'right external oblique',

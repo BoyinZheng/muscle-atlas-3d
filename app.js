@@ -100,6 +100,19 @@ function groundShadow(floor) {
   scene.add(shadow);
 }
 
+function setIndexedBounds(geom, kept) {
+  geom.setIndex(kept);
+  const pos = geom.getAttribute('position');
+  const box = new THREE.Box3();
+  const pt = new THREE.Vector3();
+  for (let i = 0; i < kept.length; i++) {
+    pt.fromBufferAttribute(pos, kept[i]);
+    box.expandByPoint(pt);
+  }
+  geom.boundingBox = box;
+  geom.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+}
+
 function trimAbdominalSheath(root) {
   const rectusMeshes = [];
   const externalObliques = [];
@@ -172,9 +185,105 @@ function trimAbdominalSheath(root) {
       if (!overRectus) kept.push(i0, i1, i2);
     }
     if (kept.length) {
-      geom.setIndex(kept);
-      geom.computeBoundingBox();
-      geom.computeBoundingSphere();
+      setIndexedBounds(geom, kept);
+    }
+  }
+}
+
+function trimBackAponeurosis(root) {
+  const lats = [];
+  const lumbarErectors = [];
+  let trapsBottomY = Infinity;
+  const tmpBox = new THREE.Box3();
+  root.traverse(mesh => {
+    if (!mesh.isMesh) return;
+    const name = norm(mesh.userData.name || mesh.name);
+    if (name === 'left latissimus dorsi' || name === 'right latissimus dorsi') {
+      lats.push(mesh);
+    } else if (
+      name === 'left iliocostalis lumborum' || name === 'right iliocostalis lumborum' ||
+      name === 'left longissimus thoracis' || name === 'right longissimus thoracis'
+    ) {
+      lumbarErectors.push(mesh);
+    } else if (name === 'ascending part of left trapezius' || name === 'ascending part of right trapezius') {
+      tmpBox.setFromObject(mesh);
+      if (tmpBox.min.y < trapsBottomY) trapsBottomY = tmpBox.min.y;
+    } else if (
+      name === 'left posterior layer of thoracolumbar fascia' ||
+      name === 'right posterior layer of thoracolumbar fascia' ||
+      name === 'left middle layer of thoracolumbar fascia' ||
+      name === 'right middle layer of thoracolumbar fascia' ||
+      name === 'left serratus posterior inferior' ||
+      name === 'right serratus posterior inferior'
+    ) {
+      mesh.visible = false;
+    }
+  });
+
+  if (!lats.length || !lumbarErectors.length) return;
+
+  // Lumbar window: from bottom of erectors up to just above the lower tip of trapezius
+  let lumbarMinY = Infinity;
+  for (const mesh of lumbarErectors) {
+    tmpBox.setFromObject(mesh);
+    if (tmpBox.min.y < lumbarMinY) lumbarMinY = tmpBox.min.y;
+  }
+  const lumbarTopY = Number.isFinite(trapsBottomY) ? trapsBottomY + 0.025 : lumbarMinY + 0.24;
+
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  const triCenter = new THREE.Vector3();
+
+  // 1) Trim erector spinae meshes above lumbarTopY so "下背" stays strictly in the lumbar region
+  for (const mesh of lumbarErectors) {
+    const geom = mesh.geometry;
+    const pos = geom.getAttribute('position');
+    if (!pos) continue;
+    const idx = geom.getIndex();
+    const triCount = idx ? idx.count / 3 : pos.count / 3;
+    const kept = [];
+    for (let t = 0; t < triCount; t++) {
+      const i0 = idx ? idx.getX(t * 3) : t * 3;
+      const i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1;
+      const i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+      a.fromBufferAttribute(pos, i0).applyMatrix4(mesh.matrixWorld);
+      b.fromBufferAttribute(pos, i1).applyMatrix4(mesh.matrixWorld);
+      c.fromBufferAttribute(pos, i2).applyMatrix4(mesh.matrixWorld);
+      triCenter.copy(a).add(b).add(c).multiplyScalar(1 / 3);
+      if (triCenter.y <= lumbarTopY + 0.015) kept.push(i0, i1, i2);
+    }
+    if (kept.length) {
+      setIndexedBounds(geom, kept);
+    }
+  }
+
+  // 2) Trim latissimus dorsi thoracolumbar aponeurosis covering the central lumbar erectors
+  // Form a smooth anatomical arch: wider near the sacrum/iliac crest, tapering toward T12
+  for (const mesh of lats) {
+    const geom = mesh.geometry;
+    const pos = geom.getAttribute('position');
+    if (!pos) continue;
+    const idx = geom.getIndex();
+    const triCount = idx ? idx.count / 3 : pos.count / 3;
+    const kept = [];
+    for (let t = 0; t < triCount; t++) {
+      const i0 = idx ? idx.getX(t * 3) : t * 3;
+      const i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1;
+      const i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+      a.fromBufferAttribute(pos, i0).applyMatrix4(mesh.matrixWorld);
+      b.fromBufferAttribute(pos, i1).applyMatrix4(mesh.matrixWorld);
+      c.fromBufferAttribute(pos, i2).applyMatrix4(mesh.matrixWorld);
+      triCenter.copy(a).add(b).add(c).multiplyScalar(1 / 3);
+
+      const u = THREE.MathUtils.clamp((triCenter.y - lumbarMinY) / Math.max(0.05, lumbarTopY - lumbarMinY), 0, 1);
+      // Smooth arch half-width: ~0.088m at base tapering gently to ~0.025m at lumbarTopY
+      const archHalfWidth = 0.088 * (1 - 0.72 * u * u);
+      const inLumbarArch = triCenter.y <= lumbarTopY && Math.abs(triCenter.x - center.x) < archHalfWidth;
+      if (!inLumbarArch) kept.push(i0, i1, i2);
+    }
+    if (kept.length) {
+      setIndexedBounds(geom, kept);
     }
   }
 }
@@ -187,6 +296,7 @@ function assemble(root, head) {
   modelSize = full.getSize(new THREE.Vector3());
   full.getCenter(center);
   trimAbdominalSheath(root);
+  trimBackAponeurosis(root);
   const chin = full.max.y - 0.145 * modelSize.y;
   const gray = plaster(0xd6d2cb);
   const neckY = chin + HEAD_FIT.neckCut;
