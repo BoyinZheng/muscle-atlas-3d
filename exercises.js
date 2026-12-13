@@ -352,7 +352,7 @@ export const MUSCLE_GROUPS = [
     region: '核心',
     labelSide: 'left',
     facing: [0.72, 0, 0.69],
-    labelOffset: [0.06, -0.01, 0.01],
+    labelOffset: [0.032, -0.01, 0.015],
     meshes: [
       'left external oblique',
       'right external oblique',
@@ -435,7 +435,7 @@ export const MUSCLE_GROUPS = [
     region: '下肢',
     labelSide: 'right',
     facing: [-0.1, 0, 0.99],
-    labelOffset: [0.04, 0.02, 0.02],
+    labelOffset: [0.025, 0.08, 0.02],
     meshes: [
       'left adductor longus',
       'right adductor longus',

@@ -100,6 +100,85 @@ function groundShadow(floor) {
   scene.add(shadow);
 }
 
+function trimAbdominalSheath(root) {
+  const rectusMeshes = [];
+  const externalObliques = [];
+  root.traverse(mesh => {
+    if (!mesh.isMesh) return;
+    const name = norm(mesh.userData.name || mesh.name);
+    if (name === 'left rectus abdominis' || name === 'right rectus abdominis') {
+      rectusMeshes.push(mesh);
+    } else if (name === 'left external oblique' || name === 'right external oblique') {
+      externalObliques.push(mesh);
+    } else if (name === 'left internal oblique' || name === 'right internal oblique') {
+      mesh.visible = false;
+    }
+  });
+  if (!rectusMeshes.length || !externalObliques.length) return;
+
+  // Compute rectus abdominis world-space silhouette (outer |x| per height slice)
+  const SLICE = 0.012;
+  const profile = new Map();
+  let minY = Infinity, maxY = -Infinity, midZ = 0, countZ = 0;
+  const v = new THREE.Vector3();
+  for (const mesh of rectusMeshes) {
+    const pos = mesh.geometry.getAttribute('position');
+    if (!pos) continue;
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+      const ax = Math.abs(v.x - center.x);
+      const key = Math.round(v.y / SLICE);
+      const prev = profile.get(key) || 0;
+      if (ax > prev) profile.set(key, ax);
+      if (v.y < minY) minY = v.y;
+      if (v.y > maxY) maxY = v.y;
+      midZ += v.z;
+      countZ++;
+    }
+  }
+  if (!countZ) return;
+  midZ /= countZ;
+
+  const rectusHalfWidth = (y) => {
+    const k = Math.round(y / SLICE);
+    return Math.max(profile.get(k) || 0, profile.get(k - 1) || 0, profile.get(k + 1) || 0);
+  };
+
+  // Remove external oblique aponeurosis triangles lying directly over rectus abdominis
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  const triCenter = new THREE.Vector3();
+  for (const mesh of externalObliques) {
+    const geom = mesh.geometry;
+    const pos = geom.getAttribute('position');
+    if (!pos) continue;
+    const idx = geom.getIndex();
+    const triCount = idx ? idx.count / 3 : pos.count / 3;
+    const kept = [];
+    for (let t = 0; t < triCount; t++) {
+      const i0 = idx ? idx.getX(t * 3) : t * 3;
+      const i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1;
+      const i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+      a.fromBufferAttribute(pos, i0).applyMatrix4(mesh.matrixWorld);
+      b.fromBufferAttribute(pos, i1).applyMatrix4(mesh.matrixWorld);
+      c.fromBufferAttribute(pos, i2).applyMatrix4(mesh.matrixWorld);
+      triCenter.copy(a).add(b).add(c).multiplyScalar(1 / 3);
+
+      const inY = triCenter.y >= minY - 0.015 && triCenter.y <= maxY + 0.015;
+      const inFront = triCenter.z > midZ - 0.015;
+      const limitX = rectusHalfWidth(triCenter.y);
+      const overRectus = inY && inFront && limitX > 0 && Math.abs(triCenter.x - center.x) < limitX + 0.004;
+      if (!overRectus) kept.push(i0, i1, i2);
+    }
+    if (kept.length) {
+      geom.setIndex(kept);
+      geom.computeBoundingBox();
+      geom.computeBoundingSphere();
+    }
+  }
+}
+
 function assemble(root, head) {
   root.rotation.x = -Math.PI / 2;
   root.scale.setScalar(0.001);
@@ -107,13 +186,14 @@ function assemble(root, head) {
   const full = new THREE.Box3().setFromObject(root);
   modelSize = full.getSize(new THREE.Vector3());
   full.getCenter(center);
+  trimAbdominalSheath(root);
   const chin = full.max.y - 0.145 * modelSize.y;
   const gray = plaster(0xd6d2cb);
   const neckY = chin + HEAD_FIT.neckCut;
   const neckPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), neckY + 0.003);
   const each = new THREE.Box3();
   root.traverse(mesh => {
-    if (!mesh.isMesh) return;
+    if (!mesh.isMesh || !mesh.visible) return;
     each.setFromObject(mesh);
     const span = each.max.y - each.min.y;
     if (each.min.y > chin || ((each.min.y + each.max.y) / 2 > chin && span < 0.05 * modelSize.y)) {

@@ -249,7 +249,8 @@ h3 { margin-bottom: 5px; color: #728591; font-size: 12px; font-weight: 500; }
   #annotations { padding-left: 12px; gap: 8px; }
   main { flex-direction: column; }
   main:has(#exercises:not([hidden])) #viewer { margin-right: 0; }
-  main:has(#exercises:not([hidden])) .tools { display: none; }
+  main:has(#exercises:not([hidden])) .tools,
+  main:has(#exercises:not([hidden])) .credit { display: none; }
   #exercises {
     position: relative;
     inset: auto;
